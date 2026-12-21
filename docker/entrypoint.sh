@@ -36,6 +36,7 @@ mkdir -p "$SRV/plugins" "$DATA_DIR/backups"
 cp -a "$BASE/paper.jar" "$BASE/cache" "$SRV/"
 cp "$BASE"/plugins/*.jar "$SRV/plugins/"
 cp -r "$BASE/config/EaglercraftXServer" "$SRV/plugins/"
+cp "$BASE/config/log4j2.xml" "$SRV/log4j2.xml"
 cp "$BASE/server-icon.png" "$SRV/server-icon.png"
 echo "eula=true" >"$SRV/eula.txt"
 
@@ -125,7 +126,7 @@ cd "$SRV"
 say "starting Paper 1.12.2 on 0.0.0.0:$PORT (heap ${MC_MEMORY_MB}M)"
 java "-Xms128M" "-Xmx${MC_MEMORY_MB}M" -XX:+UseSerialGC -XX:MaxMetaspaceSize=96M \
     -XX:ReservedCodeCacheSize=32M -XX:MaxDirectMemorySize=96M -Xss512k \
-    -Dfile.encoding=UTF-8 -jar paper.jar --noconsole &
+    -Dfile.encoding=UTF-8 "-Dlog4j.configurationFile=file:///${SRV#/}/log4j2.xml" -jar paper.jar --noconsole &
 JAVA_PID=$!
 
 ready=0
@@ -146,6 +147,9 @@ if [ "$ready" = 1 ]; then
 else
     say "warning: RCON not ready yet, continuing anyway"
 fi
+
+# TEMP verification: force one live backup on boot (removed after checking Render -> HF upload)
+python3 "$BASE/backup.py" save --force || say "forced boot backup failed"
 
 # ---------------------------------------------------------------- background loops
 # Tick every minute so the world is saved right after the last player leaves

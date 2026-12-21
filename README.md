@@ -14,13 +14,14 @@ Render runs the container at `https://<service>.onrender.com`:
 - `wss://<service>.onrender.com/` is the Eaglercraft WebSocket endpoint (EaglerXServer injects into Paper's port, so one port serves both HTTP and WebSocket).
 - On boot the entrypoint downloads `world/latest.zip` from Hugging Face, starts Paper, and runs a 1-minute activity tick. When players are online it marks the world dirty and saves at most every `BACKUP_EVERY_MIN` minutes; when the last player leaves it saves immediately (normally giving the upload many minutes before Render's 15-minute idle spin-down). Each save uses RCON (`save-off` / `save-all`), zips the world, uploads it to Hugging Face, then re-enables saving.
 - Backups are skipped when nobody is online and nothing changed, so an idle server doesn't churn HF commits.
-- RCON is bound to `127.0.0.1` with a fresh random password per boot.
+- RCON is bound to `127.0.0.1` with a fresh random password per boot. `docker/config/log4j2.xml` filters out the per-second "Rcon connection from" lines caused by Render's port scanner probing loopback ports.
+- EaglerXServer keeps its raw socket address (`forward_ip: false`) because Render's `/` health checks carry no `X-Forwarded-For` header (and trusting `X-Forwarded-For` directly is spoofable because Render appends to it rather than replacing it). Render's proxy connects over loopback, which is in `ratelimit.disable_ratelimit`, so rate limits don't lock players out; see the note below.
 - The landing page is also used as the Render HTTP health check, so a deploy is marked live only once Paper and EaglerWeb are actually serving (the first boot on 0.1 CPU takes ~2 minutes).
 - On `SIGTERM` (Render spin-down or deploy) it attempts one last save (skipped if idle/clean), uploads, and stops Paper gracefully. Render's free tier allows the default 30 s shutdown window, and on 0.1 CPU a cold Python + HF upload can exceed it, so the player-leave save — not the shutdown save — is the reliable last save.
 
 ## Free-tier behaviour (important)
 
-- Render free web services **spin down after 15 minutes without inbound traffic** and wake on the next HTTP request or WebSocket connection. The first join after sleeping can take ~1 minute; if it times out, open the landing page or retry the join and wait.
+- Render free web services **spin down after 15 minutes without inbound traffic** and wake on the next HTTP request or WebSocket connection. The first join after sleeping can take ~2 minutes; if it times out, open the landing page or retry the join and wait.
 - Free instance hours are pooled per workspace (750 h/month). Setting `KEEPALIVE=1` keeps the instance hot by pinging itself every 8 minutes, but one always-on service consumes ~730 h of the 750 h pool — anything else running in the workspace will compete for those hours.
 - The free instance has 0.1 CPU / 512 MB RAM. The server runs Java with `-Xmx320M` (measured RSS ~380 MB). Keep `MC_MAX_PLAYERS` and `MC_VIEW_DISTANCE` low.
 - The service speaks WebSocket only; native Java clients cannot connect to the Render URL directly.
@@ -47,10 +48,11 @@ Render runs the container at `https://<service>.onrender.com`:
 ## Files
 
 - `Dockerfile` — pinned downloads for Paper/plugins, installs `huggingface_hub`, pre-patches Paperclip at build time so the first 0.1-CPU boot is fast.
-- `docker/entrypoint.sh` — boot flow: restore world, generate `server.properties` and landing page, start Java, backup loop, keepalive, graceful `SIGTERM` shutdown.
+- `docker/entrypoint.sh` — boot flow: restore world, generate `server.properties` and landing page, start Java, activity tick + backup loop, keepalive, graceful `SIGTERM` shutdown.
 - `docker/backup.py` — stdlib RCON client, world zipper, HF download/upload, idle skip and dirty marker.
 - `docker/index.html` — landing page template (`__WSS__`, `__MOTD__`).
-- `docker/config/EaglercraftXServer/` — pre-tuned EaglercraftX config (name, MOTD, rate limits).
+- `docker/config/EaglercraftXServer/` — pre-tuned EaglercraftX config (name, MOTD, proxy IP forwarding, rate limits).
+- `docker/config/log4j2.xml` — Paper log config that drops Render's RCON port-scan log spam.
 - `render.yaml` — optional Render Blueprint with the same settings as the CLI deployment.
 
 ## Deploying
