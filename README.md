@@ -1,0 +1,83 @@
+# freecraft-web
+
+Browser-playable Minecraft server that runs on Render's free tier — no install, no PC left on.
+
+- **Play:** open the Eaglercraft 1.8.8 web client, go to **Multiplayer → Direct Connect**, and join `wss://<your-service>.onrender.com/` (the exact address is shown on the site's landing page).
+- **Stack:** Paper 1.12.2 (build 1620) + Java 17 + EaglerXServer 1.1.1 + EaglerWeb 1.1.1 + ViaVersion/ViaBackwards 5.13.2 + ViaRewind 4.2.1.
+- **World storage:** private Hugging Face dataset `Vividream/freecraft-world`, file `world/latest.zip`, downloaded on boot and re-uploaded every `BACKUP_EVERY_MIN` minutes (and on graceful shutdown).
+
+## How it works
+
+Render runs the container at `https://<service>.onrender.com`:
+
+- `/` is a small landing page served by EaglerWeb with the WebSocket join address and copy button.
+- `wss://<service>.onrender.com/` is the Eaglercraft WebSocket endpoint (EaglerXServer injects into Paper's port, so one port serves both HTTP and WebSocket).
+- On boot the entrypoint downloads `world/latest.zip` from Hugging Face, starts Paper, and runs a backup loop that RCON-freezes saving (`save-off` / `save-all`), zips the world, uploads it to HF, then re-enables saving.
+- Backups are skipped when nobody is online and nothing changed, so an idle server doesn't churn HF commits.
+- On `SIGTERM` (Render spin-down or deploy) it force-saves, uploads, and stops Paper gracefully.
+
+## Free-tier behaviour (important)
+
+- Render free web services **spin down after 15 minutes without inbound traffic** and wake on the next HTTP request or WebSocket connection. The first join after sleeping can take ~1 minute; if it times out, open the landing page or retry the join and wait.
+- Free instance hours are pooled per workspace (750 h/month). Setting `KEEPALIVE=1` keeps the instance hot by pinging itself every 8 minutes, but one always-on service consumes ~730 h of the 750 h pool — anything else running in the workspace will compete for those hours.
+- The free instance has 0.1 CPU / 512 MB RAM. The server runs Java with `-Xmx320M` (measured RSS ~380 MB). Keep `MC_MAX_PLAYERS` and `MC_VIEW_DISTANCE` low.
+- The service speaks WebSocket only; native Java clients cannot connect to the Render URL directly.
+
+## Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `HF_TOKEN` | *(required for backups)* | Hugging Face token with write access to the dataset repo. Passed at runtime, never baked into the image. |
+| `HF_BACKUP_REPO` | *(empty)* | Dataset repo, e.g. `Vividream/freecraft-world`. If empty, the world is not persisted. |
+| `HF_WORLD_PATH` | `world/latest.zip` | File path inside the dataset repo. |
+| `BACKUP_EVERY_MIN` | `30` | Backup loop interval in minutes. |
+| `KEEPALIVE` | `0` | `1` self-pings every 8 min to prevent spin-down (see tradeoff above). |
+| `MC_MEMORY_MB` | `320` | Java `-Xmx` in MB. |
+| `MC_MAX_PLAYERS` | `8` | `max-players`. |
+| `MC_VIEW_DISTANCE` | `4` | `view-distance`. |
+| `MC_MOTD` | `freecraft \| web survival` | Server MOTD and landing page tagline. |
+| `MC_DIFFICULTY` | `1` | Difficulty (0 peaceful … 3 hard). |
+| `MC_GAMEMODE` | `0` | 0 survival, 1 creative, 2 adventure, 3 spectator. |
+| `MC_ALLOW_NETHER` | `false` | Whether nether portals work. |
+| `MC_SEED` | *(random)* | Optional fixed world seed for fresh worlds. |
+| `MC_WHITELIST` | *(empty)* | Comma-separated usernames, e.g. `Vividream,Alice`. Note the server runs `online-mode=false` for browser clients, so names can be spoofed; use the whitelist to lock it to known players. |
+
+## Files
+
+- `Dockerfile` — pinned downloads for Paper/plugins, installs `huggingface_hub`, pre-patches Paperclip at build time so the first 0.1-CPU boot is fast.
+- `docker/entrypoint.sh` — boot flow: restore world, generate `server.properties` and landing page, start Java, backup loop, keepalive, graceful `SIGTERM` shutdown.
+- `docker/backup.py` — stdlib RCON client, world zipper, HF download/upload, idle skip and dirty marker.
+- `docker/index.html` — landing page template (`__WSS__`, `__MOTD__`).
+- `docker/config/EaglercraftXServer/` — pre-tuned EaglercraftX config (name, MOTD, rate limits).
+- `render.yaml` — optional Render Blueprint with the same settings as the CLI deployment.
+
+## Deploying
+
+With the Render CLI:
+
+```bash
+render services create --name freecraft --type web_service --runtime docker \
+  --repo https://github.com/vividreamrizo2011-sketch/freecraft-web --branch main \
+  --plan free --region oregon --max-shutdown-delay 60 \
+  --env-var HF_TOKEN=<token> \
+  --env-var HF_BACKUP_REPO=Vividream/freecraft-world \
+  --env-var HF_WORLD_PATH=world/latest.zip \
+  --env-var BACKUP_EVERY_MIN=30 --env-var KEEPALIVE=0 \
+  --env-var MC_MEMORY_MB=320 --env-var MC_MAX_PLAYERS=8 \
+  --env-var MC_VIEW_DISTANCE=4 --confirm --output json
+```
+
+Or create a Blueprint from `render.yaml` in the Render dashboard and fill in `HF_TOKEN`.
+
+## Local test
+
+The entrypoint can be exercised without Docker, given a base directory containing `paper.jar`, `cache/`, `plugins/*.jar`, `config/EaglercraftXServer`, `server-icon.png`, `backup.py`, `entrypoint.sh` and `index.html`:
+
+```bash
+FC_BASE=/path/to/base DATA_DIR=/tmp/fc-data PORT=25568 RCON_PORT=25578 \
+RENDER_EXTERNAL_URL=https://freecraft-test.onrender.com \
+HF_TOKEN=... HF_BACKUP_REPO=Vividream/freecraft-world \
+bash docker/entrypoint.sh
+```
+
+Open `http://127.0.0.1:25568/` for the landing page. Tested with restore, backup, idle skip, and `SIGTERM` final save/upload/stop.

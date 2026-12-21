@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: freecraft
+    runtime: docker
+    repo: https://github.com/vividreamrizo2011-sketch/freecraft-web
+    branch: main
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: HF_TOKEN
+        sync: false
+      - key: HF_BACKUP_REPO
+        value: Vividream/freecraft-world
+      - key: HF_WORLD_PATH
+        value: world/latest.zip
+      - key: BACKUP_EVERY_MIN
+        value: "30"
+      - key: KEEPALIVE
+        value: "0"
+      - key: MC_MEMORY_MB
+        value: "320"
+      - key: MC_MAX_PLAYERS
+        value: "8"
+      - key: MC_VIEW_DISTANCE
+        value: "4"
