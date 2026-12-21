@@ -281,6 +281,16 @@ def main(argv):
         r.command("list", idle=0.3, max_wait=10)
         r.close()
         return 0
+    if cmd == "players":
+        r = Rcon()
+        try:
+            n = players_online(r)
+        finally:
+            r.close()
+        if n is None:
+            return 1
+        print(n)
+        return 0
     if cmd == "rcon":
         if len(argv) < 3:
             print(__doc__)

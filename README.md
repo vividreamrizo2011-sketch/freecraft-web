@@ -4,7 +4,7 @@ Browser-playable Minecraft server that runs on Render's free tier — no install
 
 - **Play:** open the Eaglercraft 1.8.8 web client, go to **Multiplayer → Direct Connect**, and join `wss://<your-service>.onrender.com/` (the exact address is shown on the site's landing page).
 - **Stack:** Paper 1.12.2 (build 1620) + Java 17 + EaglerXServer 1.1.1 + EaglerWeb 1.1.1 + ViaVersion/ViaBackwards 5.13.2 + ViaRewind 4.2.1.
-- **World storage:** private Hugging Face dataset `Vividream/freecraft-world`, file `world/latest.zip`, downloaded on boot and re-uploaded every `BACKUP_EVERY_MIN` minutes (and on graceful shutdown).
+- **World storage:** private Hugging Face dataset `Vividream/freecraft-world`, file `world/latest.zip`, downloaded on boot and re-uploaded when the last player leaves, every `BACKUP_EVERY_MIN` minutes while players are online, and on graceful shutdown.
 
 ## How it works
 
@@ -12,10 +12,11 @@ Render runs the container at `https://<service>.onrender.com`:
 
 - `/` is a small landing page served by EaglerWeb with the WebSocket join address and copy button.
 - `wss://<service>.onrender.com/` is the Eaglercraft WebSocket endpoint (EaglerXServer injects into Paper's port, so one port serves both HTTP and WebSocket).
-- On boot the entrypoint downloads `world/latest.zip` from Hugging Face, starts Paper, and runs a backup loop that RCON-freezes saving (`save-off` / `save-all`), zips the world, uploads it to HF, then re-enables saving.
+- On boot the entrypoint downloads `world/latest.zip` from Hugging Face, starts Paper, and runs a 1-minute activity tick. When players are online it marks the world dirty and saves at most every `BACKUP_EVERY_MIN` minutes; when the last player leaves it saves immediately (normally giving the upload many minutes before Render's 15-minute idle spin-down). Each save uses RCON (`save-off` / `save-all`), zips the world, uploads it to Hugging Face, then re-enables saving.
 - Backups are skipped when nobody is online and nothing changed, so an idle server doesn't churn HF commits.
+- RCON is bound to `127.0.0.1` with a fresh random password per boot.
 - The landing page is also used as the Render HTTP health check, so a deploy is marked live only once Paper and EaglerWeb are actually serving (the first boot on 0.1 CPU takes ~2 minutes).
-- On `SIGTERM` (Render spin-down or deploy) it force-saves, uploads, and stops Paper gracefully. Render's free tier allows the default 30 s shutdown window, so the final save/upload is kept small and fast; periodic snapshots already cover anything that doesn't finish in time.
+- On `SIGTERM` (Render spin-down or deploy) it attempts one last save (skipped if idle/clean), uploads, and stops Paper gracefully. Render's free tier allows the default 30 s shutdown window, and on 0.1 CPU a cold Python + HF upload can exceed it, so the player-leave save — not the shutdown save — is the reliable last save.
 
 ## Free-tier behaviour (important)
 
@@ -31,7 +32,7 @@ Render runs the container at `https://<service>.onrender.com`:
 | `HF_TOKEN` | *(required for backups)* | Hugging Face token with write access to the dataset repo. Passed at runtime, never baked into the image. |
 | `HF_BACKUP_REPO` | *(empty)* | Dataset repo, e.g. `Vividream/freecraft-world`. If empty, the world is not persisted. |
 | `HF_WORLD_PATH` | `world/latest.zip` | File path inside the dataset repo. |
-| `BACKUP_EVERY_MIN` | `30` | Backup loop interval in minutes. |
+| `BACKUP_EVERY_MIN` | `30` | Max minutes between saves while players are online. The world is also saved within about a minute after the last player leaves. |
 | `KEEPALIVE` | `0` | `1` self-pings every 8 min to prevent spin-down (see tradeoff above). |
 | `MC_MEMORY_MB` | `320` | Java `-Xmx` in MB. |
 | `MC_MAX_PLAYERS` | `8` | `max-players`. |

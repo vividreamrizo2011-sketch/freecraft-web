@@ -88,6 +88,7 @@ prevent-proxy-connections=false
 enable-query=false
 enable-rcon=true
 rcon.port=$RCON_PORT
+rcon.ip=127.0.0.1
 rcon.password=$RCON_PASS
 broadcast-rcon-to-ops=false
 level-name=world
@@ -147,10 +148,39 @@ else
 fi
 
 # ---------------------------------------------------------------- background loops
+# Tick every minute so the world is saved right after the last player leaves
+# (well before Render's 15-minute idle spin-down), and at most every
+# BACKUP_EVERY_MIN minutes while players are online.
 backup_loop() {
+    last_save=$(date +%s)
+    had_players=0
     while true; do
-        sleep $((BACKUP_EVERY_MIN * 60))
-        python3 "$BASE/backup.py" save || say "periodic backup failed (will retry next tick)"
+        sleep 60
+        now=$(date +%s)
+        count=$(python3 "$BASE/backup.py" players 2>/dev/null) || count=""
+        case "$count" in
+            ''|*[!0-9]*) continue ;;
+        esac
+        if [ "$count" -gt 0 ]; then
+            : >"$DATA_DIR/dirty"
+            [ "$had_players" = 0 ] && say "$count player(s) online"
+            had_players=1
+            if [ $((now - last_save)) -ge $((BACKUP_EVERY_MIN * 60)) ]; then
+                if python3 "$BASE/backup.py" save; then
+                    last_save=$now
+                else
+                    say "periodic backup failed (will retry next tick)"
+                fi
+            fi
+        elif [ "$had_players" = 1 ] || [ -f "$DATA_DIR/dirty" ]; then
+            [ "$had_players" = 1 ] && say "all players left; saving world"
+            had_players=0
+            if python3 "$BASE/backup.py" save; then
+                last_save=$now
+            else
+                say "save after players left failed (will retry next tick)"
+            fi
+        fi
     done
 }
 BACKUP_PID=""
@@ -178,7 +208,7 @@ shutdown() {
     say "SIGTERM received: saving world and stopping"
     [ -n "${BACKUP_PID:-}" ] && kill "$BACKUP_PID" 2>/dev/null || true
     [ -n "${KA_PID:-}" ] && kill "$KA_PID" 2>/dev/null || true
-    python3 "$BASE/backup.py" save --force || say "final backup failed"
+    python3 "$BASE/backup.py" save || say "final backup failed"
     python3 "$BASE/backup.py" stop || true
     for _ in $(seq 1 30); do
         kill -0 "$JAVA_PID" 2>/dev/null || break
@@ -198,6 +228,6 @@ say "Paper exited with code $RC"
 if [ "$STOPPING" = 0 ]; then
     [ -n "${BACKUP_PID:-}" ] && kill "$BACKUP_PID" 2>/dev/null || true
     [ -n "${KA_PID:-}" ] && kill "$KA_PID" 2>/dev/null || true
-    python3 "$BASE/backup.py" save --force || true
+    python3 "$BASE/backup.py" save || true
     exit 1
 fi
