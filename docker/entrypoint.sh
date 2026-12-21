@@ -148,9 +148,6 @@ else
     say "warning: RCON not ready yet, continuing anyway"
 fi
 
-# TEMP verification: force one live backup on boot (removed after checking Render -> HF upload)
-python3 "$BASE/backup.py" save --force || say "forced boot backup failed"
-
 # ---------------------------------------------------------------- background loops
 # Tick every minute so the world is saved right after the last player leaves
 # (well before Render's 15-minute idle spin-down), and at most every

@@ -30,31 +30,31 @@ request_motd_cache:
   online_server_list_portfolios: true
 ratelimit:
   ip:
-    enable: true
+    enable: false
     period: 90
     limit: 60
     limit_lockout: 80
     lockout_duration: 1200
   login:
-    enable: true
+    enable: false
     period: 50
     limit: 5
     limit_lockout: 10
     lockout_duration: 300
   motd:
-    enable: true
+    enable: false
     period: 30
     limit: 5
     limit_lockout: 15
     lockout_duration: 300
   query:
-    enable: true
+    enable: false
     period: 30
     limit: 15
     limit_lockout: 25
     lockout_duration: 800
   http:
-    enable: true
+    enable: false
     period: 30
     limit: 10
     limit_lockout: 20
