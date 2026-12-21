@@ -3,7 +3,8 @@ FROM eclipse-temurin:17-jre-jammy
 ENV DEBIAN_FRONTEND=noninteractive \
     PORT=10000 \
     DATA_DIR=/data \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    HF_HUB_DISABLE_XET=1
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-pip curl ca-certificates \

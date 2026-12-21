@@ -24,6 +24,8 @@ KEEPALIVE_URL="${KEEPALIVE_URL:-${RENDER_EXTERNAL_URL:-}}"
 export HF_TOKEN="${HF_TOKEN:-}"
 export HF_BACKUP_REPO="${HF_BACKUP_REPO:-}"
 export HF_WORLD_PATH="${HF_WORLD_PATH:-world/latest.zip}"
+# plain HTTPS uploads are faster and lighter than Xet for a few-hundred-KB zip
+export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
 
 say() { printf '[freecraft] %s\n' "$*"; }
 

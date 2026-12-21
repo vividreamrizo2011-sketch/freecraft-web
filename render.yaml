@@ -7,7 +7,6 @@ services:
     plan: free
     region: oregon
     dockerfilePath: ./Dockerfile
-    maxShutdownDelaySeconds: 60
     envVars:
       - key: HF_TOKEN
         sync: false

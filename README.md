@@ -14,7 +14,7 @@ Render runs the container at `https://<service>.onrender.com`:
 - `wss://<service>.onrender.com/` is the Eaglercraft WebSocket endpoint (EaglerXServer injects into Paper's port, so one port serves both HTTP and WebSocket).
 - On boot the entrypoint downloads `world/latest.zip` from Hugging Face, starts Paper, and runs a backup loop that RCON-freezes saving (`save-off` / `save-all`), zips the world, uploads it to HF, then re-enables saving.
 - Backups are skipped when nobody is online and nothing changed, so an idle server doesn't churn HF commits.
-- On `SIGTERM` (Render spin-down or deploy) it force-saves, uploads, and stops Paper gracefully.
+- On `SIGTERM` (Render spin-down or deploy) it force-saves, uploads, and stops Paper gracefully. Render's free tier allows the default 30 s shutdown window, so the final save/upload is kept small and fast; periodic snapshots already cover anything that doesn't finish in time.
 
 ## Free-tier behaviour (important)
 
@@ -58,7 +58,7 @@ With the Render CLI:
 ```bash
 render services create --name freecraft --type web_service --runtime docker \
   --repo https://github.com/vividreamrizo2011-sketch/freecraft-web --branch main \
-  --plan free --region oregon --max-shutdown-delay 60 \
+  --plan free --region oregon \
   --env-var HF_TOKEN=<token> \
   --env-var HF_BACKUP_REPO=Vividream/freecraft-world \
   --env-var HF_WORLD_PATH=world/latest.zip \
