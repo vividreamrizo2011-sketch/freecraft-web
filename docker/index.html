@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>freecraft — play in your browser</title>
+<title>freecraft — play in your browser or Java 1.21.11</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -13,7 +13,9 @@
   .badge { display: inline-block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #7ee787;
            border: 1px solid #238636; background: #12261a; border-radius: 999px; padding: 3px 10px; margin-bottom: 14px; }
   h1 { margin: 0 0 4px; font-size: 34px; line-height: 1.1; }
+  h2 { margin: 26px 0 10px; font-size: 20px; }
   .tag { margin: 0 0 20px; color: #8b949e; }
+  .sub { margin: 0 0 12px; color: #8b949e; font-size: 14px; }
   .addr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #0d1117; border: 1px solid #30363d;
           border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; }
   .addr span { color: #8b949e; font-size: 13px; }
@@ -23,6 +25,8 @@
   .play { display: block; text-align: center; text-decoration: none; font-weight: 700; font-size: 17px; color: #fff;
           background: #238636; border-radius: 10px; padding: 13px 16px; margin-bottom: 20px; }
   .play:hover { background: #2ea043; }
+  .java { background: #1f6feb; }
+  .java:hover { background: #388bfd; }
   ol { margin: 0 0 18px; padding-left: 22px; }
   li { margin-bottom: 6px; }
   a { color: #58a6ff; }
@@ -33,10 +37,11 @@
 </head>
 <body>
 <main>
-  <div class="badge">Eaglercraft 1.8.8 · Paper 1.12.2 · no install</div>
+  <div class="badge">Eaglercraft 1.8.8 · Java 1.21.11 · Paper 1.12.2</div>
   <h1>freecraft</h1>
   <p class="tag">__MOTD__</p>
 
+  <h2>Browser — Eaglercraft 1.8.8</h2>
   <div class="addr">
     <span>Server address</span>
     <code id="addr">__WSS__</code>
@@ -51,7 +56,18 @@
     <li>Paste <code>__WSS__</code> and press <strong>Join</strong>.</li>
   </ol>
 
-  <p class="note">Free hosting sleeps when nobody is playing and wakes on the first connection. If your first join times out, wait about two minutes and try again — your world is saved to free Hugging Face storage and restored automatically. This server speaks WebSocket only; native Java clients cannot connect to it.</p>
+  <h2>Java Edition 1.21.11</h2>
+  <p class="sub">Render only exposes WebSocket, so run this tiny Windows bridge and connect Minecraft to <code>127.0.0.1</code> (the <a href="https://github.com/vividreamrizo2011-sketch/freecraft-web/blob/main/java-bridge/FreecraftJavaBridge.cs" target="_blank" rel="noopener">source</a> is included).</p>
+
+  <a class="play java" href="https://github.com/vividreamrizo2011-sketch/freecraft-web/raw/main/java-bridge/FreecraftJavaBridge.exe">Download Java bridge (.exe)</a>
+
+  <ol>
+    <li>Run <code>FreecraftJavaBridge.exe</code> and wait for <strong>Ready!</strong> (it wakes the server; first wake takes ~2 minutes). If SmartScreen warns, choose <strong>More info</strong> → <strong>Run anyway</strong>.</li>
+    <li>Open Minecraft Java <strong>1.21.11</strong> → <strong>Multiplayer</strong> → <strong>Direct Connect</strong>.</li>
+    <li>Enter <code>127.0.0.1</code> and join. Keep the bridge window open while playing.</li>
+  </ol>
+
+  <p class="note">Free hosting sleeps when nobody is playing and wakes on the first connection. If a browser join times out, wait about two minutes and try again — your world is saved to free Hugging Face storage and restored automatically. The browser client connects directly; Java 1.21.11 uses the bridge because Render has no public TCP port.</p>
 </main>
 <script>
   (function () {

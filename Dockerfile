@@ -25,10 +25,10 @@ RUN curl -fsSL -o paper.jar "https://fill-data.papermc.io/v1/objects/3a2041807f4
  && java -Xmx320M -Dpaperclip.patchonly=true -jar paper.jar \
  && rm -rf logs
 
-COPY docker/backup.py docker/entrypoint.sh docker/index.html docker/server-icon.png /opt/freecraft/
+COPY docker/backup.py docker/gateway.py docker/entrypoint.sh docker/index.html docker/server-icon.png /opt/freecraft/
 COPY docker/config/EaglercraftXServer /opt/freecraft/config/EaglercraftXServer
 COPY docker/config/log4j2.xml /opt/freecraft/config/log4j2.xml
-RUN chmod +x /opt/freecraft/entrypoint.sh /opt/freecraft/backup.py
+RUN chmod +x /opt/freecraft/entrypoint.sh /opt/freecraft/backup.py /opt/freecraft/gateway.py
 
 EXPOSE 10000
 ENTRYPOINT ["/opt/freecraft/entrypoint.sh"]
